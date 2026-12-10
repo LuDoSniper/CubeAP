@@ -129,6 +129,7 @@ class World extends Animation {
     this.stage = { width: 2, height: 3 };
     this.fov = 10;
 
+    this.studioLighting = localStorage.getItem('cubeap-studio-lighting') === 'true';
     this.createLights();
 
     this.onResize = [];
@@ -372,7 +373,70 @@ class World extends Animation {
     this.lights.holder.add( this.lights.back );
 
     this.scene.add( this.lights.holder );
+    // Both light rigs are fixed in world space, never attached to the camera or puzzle.
+    this.lights.studio = new THREE.Object3D();
+    const ambient = new THREE.AmbientLight(0xffffff, 0.62);
+    this.lights.studio.add(ambient);
+    const addLight = (color, intensity, x, y, z) => {
+      const light = new THREE.DirectionalLight(color, intensity);
+      light.position.set(x, y, z);
+      this.lights.studio.add(light);
+    };
+    addLight(0xfff5e8, 0.55, 3, 5, 4);
+    addLight(0xe2edff, 0.28, -4, 2, 1);
+    addLight(0xffffff, 0.24, 1, 3, -5);
+    addLight(0xffffff, 0.12, -1, -4, -2);
+    this.scene.add(this.lights.studio);
+    this.applyLightingRig();
 
+  }
+
+  applyLightingRig() {
+    this.lights.holder.visible = !this.studioLighting;
+    this.lights.studio.visible = this.studioLighting;
+    // Explicit intensity zero also supports older Three.js light traversal.
+    [this.lights.ambient, this.lights.front, this.lights.back].forEach((light, i) => {
+      light.intensity = this.studioLighting ? 0 : [0.69, 0.36, 0.19][i];
+    });
+    this.lights.studio.children.forEach((light, i) => {
+      light.intensity = this.studioLighting ? [0.62, 0.55, 0.28, 0.24, 0.12][i] : 0;
+    });
+  }
+
+  getStudioEnvironment() {
+    if (this.studioEnvironment) return this.studioEnvironment;
+    // A small procedural reflection cubemap: fixed studio softboxes, no external assets.
+    const faces = Array.from({length: 6}, (_, i) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#303844';
+      ctx.fillRect(0, 0, 128, 128);
+      const gradient = ctx.createLinearGradient(0, 0, 0, 128);
+      gradient.addColorStop(0, i === 2 ? '#a4b0bf' : '#697786');
+      gradient.addColorStop(1, '#252c36');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, 128, 128);
+      if ([0, 2, 4].includes(i)) {
+        ctx.save();
+        ctx.shadowColor = '#e3ebf5';
+        ctx.shadowBlur = 12;
+        ctx.fillStyle = i === 2 ? '#f6f3eb' : '#d8e6f4';
+        ctx.fillRect(i === 0 ? 20 : 42, 16, i === 2 ? 68 : 34, 87);
+        ctx.restore();
+      }
+      return canvas;
+    });
+    this.studioEnvironment = new THREE.CubeTexture(faces);
+    this.studioEnvironment.needsUpdate = true;
+    return this.studioEnvironment;
+  }
+
+  setStudioLighting(enabled) {
+    this.studioLighting = Boolean(enabled);
+    localStorage.setItem('cubeap-studio-lighting', String(this.studioLighting));
+    this.applyLightingRig();
+    if (this.game.cube) this.game.cube.applyRenderMaterials();
   }
 
 }
@@ -1014,6 +1078,11 @@ class Cube {
 
   generateModel() {
 
+    // Dispose cached render materials from the previous model before rebuilding.
+    if (this.pieces && this.edges) {
+      this.pieces.forEach(piece => this.disposeRenderMaterials(piece.userData.cube));
+      this.edges.forEach(edge => this.disposeRenderMaterials(edge));
+    }
     this.pieces = [];
     this.edges = [];
 
@@ -1099,6 +1168,46 @@ class Cube {
       this.pieces.push( piece );
 
     } );
+    this.applyRenderMaterials();
+  }
+
+  disposeRenderMaterials(mesh) {
+    if (!mesh) return;
+    const materials = mesh.userData.renderMaterials;
+    if (materials) {
+      materials.native.dispose();
+      if (materials.studio) materials.studio.dispose();
+    } else if (mesh.material) mesh.material.dispose();
+  }
+
+  applyRenderMaterials() {
+    if (!this.pieces || !this.edges) return;
+    const studio = this.game.world.studioLighting;
+    const apply = (mesh, sticker) => {
+      const current = mesh.material;
+      if (!mesh.userData.renderMaterials) mesh.userData.renderMaterials = {native: current, studio: null};
+      const pair = mesh.userData.renderMaterials;
+      if (studio && !pair.studio) {
+        pair.studio = new THREE.MeshPhongMaterial({
+          specular: sticker ? 0x555555 : 0x292929,
+          shininess: sticker ? 48 : 24,
+          envMap: this.game.world.getStudioEnvironment(),
+          combine: THREE.MixOperation,
+          reflectivity: sticker ? 0.10 : 0.07
+        });
+      }
+      const next = studio ? pair.studio : pair.native;
+      if (current === next) return;
+      next.color.copy(current.color);
+      next.opacity = current.opacity;
+      next.transparent = current.transparent;
+      next.depthWrite = current.depthWrite;
+      next.side = current.side;
+      next.needsUpdate = true;
+      mesh.material = next;
+    };
+    this.pieces.forEach(piece => apply(piece.userData.cube, false));
+    this.edges.forEach(edge => apply(edge, true));
   }
 
   /**
