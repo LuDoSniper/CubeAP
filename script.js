@@ -276,12 +276,18 @@ class World extends Animation {
     return axis;
   }
 
-  beginOrbitGesture() {
+  beginOrbitGesture(startX = this.width / 2) {
     this.finishOrbitSnap();
     const base = this.orbitOrientation.clone();
+    const frame = this.getViewControlFrame(base);
+    // The left side of the native corner view is +Z (F), the right +X (R).
+    // For an upward drag the inverse camera rotation is +X on the left,
+    // or -Z on the right, bringing that side toward the top of the screen.
+    const verticalAxis = new THREE.Vector3(startX <= this.width / 2 ? 1 : 0, 0,
+      startX <= this.width / 2 ? 0 : -1).applyQuaternion(frame);
     this.orbitGesture = {
-      base, frame: this.getViewControlFrame(base), x: 0, y: 0,
-      axis: null, angle: 0, pixels: 0
+      base, frame, verticalAxis: this.nearestWorldAxis(verticalAxis),
+      x: 0, y: 0, axis: null, angle: 0
     };
   }
 
@@ -292,27 +298,26 @@ class World extends Animation {
     if (this.orbitSnap) {
       g.x += dx;
       g.y += dy;
-      if (!g.axis) {
-        const x = Math.abs(g.x), y = Math.abs(g.y);
-        const dominant = Math.max(x, y), secondary = Math.min(x, y);
-        // Ignore pointer jitter and ambiguous diagonal starts. Lock once per drag.
-        if (dominant < 9 || (dominant < 24 && dominant < secondary * 1.3)) return;
-        g.horizontal = x >= y;
-        // A single orthogonal player frame avoids x/z tie flips at corner views.
-        const axis = new THREE.Vector3(g.horizontal ? 0 : 1, g.horizontal ? 1 : 0, 0);
-        g.axis = this.nearestWorldAxis(axis.applyQuaternion(g.frame));
+      if (!g.axis && Math.hypot(g.x, g.y) >= 3) {
+        g.horizontal = Math.abs(g.x) >= Math.abs(g.y);
+        g.axis = g.horizontal
+          ? this.nearestWorldAxis(new THREE.Vector3(0, 1, 0).applyQuaternion(g.frame))
+          : g.verticalAxis;
       }
-      g.pixels = g.horizontal ? g.x : g.y;
-      const step = this.orbitGrid * Math.PI / 180;
-      const dragSensitivity = Math.max(0.009, step / 105);
-      g.angle = -g.pixels * dragSensitivity;
+      if (!g.axis) return;
+      g.angle = -(g.horizontal ? g.x : g.y) * sensitivity;
       this.orbitOrientation.copy(this.rotateOrbitFrom(g.base, g.axis, g.angle));
     } else {
-      // Free orbit uses the screen axes, so motion remains continuous even at the poles.
-      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.orbitOrientation);
-      this.orbitOrientation.copy(this.rotateOrbitFrom(this.orbitOrientation, up, -dx * sensitivity));
-      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.orbitOrientation);
-      this.orbitOrientation.copy(this.rotateOrbitFrom(this.orbitOrientation, right, -dy * sensitivity));
+      // Free mode retains continuous horizontal and vertical rotation.
+      // The selected side remains fixed for the duration of this gesture.
+      g.x += dx;
+      g.y += dy;
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(g.base);
+      const horizontal = this.rotateOrbitFrom(g.base, up, -g.x * sensitivity);
+      const verticalAxis = g.verticalAxis.clone().applyQuaternion(
+        new THREE.Quaternion().setFromAxisAngle(up, -g.x * sensitivity)
+      );
+      this.orbitOrientation.copy(this.rotateOrbitFrom(horizontal, verticalAxis, -g.y * sensitivity));
     }
     this.updateOrbitCamera();
   }
@@ -356,10 +361,7 @@ class World extends Animation {
     this.orbitGesture = null;
     if (!this.orbitSnap || !g || !g.axis) return;
     const step = this.orbitGrid * Math.PI / 180;
-    let count = Math.round(Math.abs(g.angle) / step);
-    // A deliberate short drag should advance a step, not snap back to its start.
-    if (!count && Math.abs(g.pixels) >= 28) count = 1;
-    const angle = Math.sign(g.angle) * count * step;
+    const angle = Math.sign(g.angle) * Math.round(Math.abs(g.angle) / step) * step;
     this.animateOrbitTo(this.rotateOrbitFrom(g.base, g.axis, angle));
   }
 
@@ -1719,6 +1721,8 @@ class Controls {
 
     this.flipEasings = [ Easing.Power.Out( 3 ), Easing.Sine.Out(), Easing.Back.Out( 1.5 ) ];
     this.flipSpeeds = [ 125, 200, 300 ];
+    const savedDuration = localStorage.getItem('cubeap-keyboard-duration');
+    this.keyboardDuration = this.validKeyboardDuration(savedDuration === null ? 150 : Number(savedDuration));
 
     this.raycaster = new THREE.Raycaster();
 
@@ -1762,6 +1766,16 @@ class Controls {
     this.addDeathLinkListener();
 
     this.moveInProgress = Promise.resolve()
+  }
+
+  validKeyboardDuration(value) {
+    return Number.isFinite(value) ? Math.min(500, Math.max(25, Math.round(value))) : 150;
+  }
+
+  setKeyboardDuration(value) {
+    this.keyboardDuration = this.validKeyboardDuration(value);
+    localStorage.setItem('cubeap-keyboard-duration', String(this.keyboardDuration));
+    return this.keyboardDuration;
   }
 
   //AP
@@ -1848,7 +1862,7 @@ class Controls {
     });
   }
 
-  moveRotation(moveDescriptor){
+  moveRotation(moveDescriptor, isKeyboardEvent = false){
     this.queueAction((resolve) => {
       const face = moveDescriptor.charAt( 0 );
       const modifier = moveDescriptor.charAt( 1 );
@@ -1871,7 +1885,7 @@ class Controls {
         this.state = STILL;
         this.game.storage.saveGame();
         resolve();
-      });
+      }, isKeyboardEvent);
     });
   }
 
@@ -1929,7 +1943,7 @@ class Controls {
 
   addAdditionalKeyListener() {
     document.addEventListener('keydown', event => {
-      if (event.target && event.target.closest && event.target.closest('.orbit-setting')) return;
+      if (event.target && event.target.closest && event.target.closest('.orbit-setting, .keyboard-setting')) return;
       let eventKey = event.key;
 
       // Use this to deathlink the layer when P is pressed
@@ -1999,7 +2013,7 @@ class Controls {
           this.moveSide(mapped, true);
         }
         if(['x', 'y', 'z'].includes(face)) {
-          this.moveRotation(mapped);
+          this.moveRotation(mapped, true);
         }
       }
 
@@ -2058,7 +2072,8 @@ class Controls {
       } else {
 
         // Dragging outside the cube orbits the camera freely, without a puzzle move.
-        this.game.world.beginOrbitGesture();
+        const rect = this.game.world.container.getBoundingClientRect();
+        this.game.world.beginOrbitGesture(position.current.x - rect.left - window.scrollX);
         this.orbitDrag = position.current.clone();
         return;
 
@@ -2236,7 +2251,7 @@ class Controls {
 
     const config = scramble ? 0 : this.flipConfig;
     const easing = this.flipEasings[config];
-    const duration = isKeyboardEvent ? this.flipSpeeds[config] / 3 : this.flipSpeeds[config];
+    const duration = isKeyboardEvent && !scramble ? this.keyboardDuration : this.flipSpeeds[config];
     const bounce = (config == 2) ? this.bounceCube() : (() => {});
 
     this.rotationTween = new Tween({
@@ -2298,11 +2313,11 @@ class Controls {
 
   }
 
-  rotateCube( rotation, callback ) {
+  rotateCube( rotation, callback, isKeyboardEvent = false ) {
 
     const config = this.flipConfig;
     const easing = [ Easing.Power.Out( 4 ), Easing.Sine.Out(), Easing.Back.Out( 2 ) ][ config ];
-    const duration = [ 100, 150, 350 ][ config ];
+    const duration = isKeyboardEvent ? this.keyboardDuration : [ 100, 150, 350 ][ config ];
 
     this.rotationTween = new Tween( {
       easing: easing,
