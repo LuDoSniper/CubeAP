@@ -182,14 +182,25 @@
 <div class="ui" id = "ui" style="display: none;">
 
   <button type="button" class="game-home" id="game-home">← Home</button>
-  <label class="orbit-setting" for="orbit-grid">
-    <span>Camera</span>
-    <select id="orbit-grid" aria-label="Camera rotation grid">
-      <option value="0">Free</option>
-      <option value="45">Snap 45°</option>
-      <option value="90">Snap 90°</option>
-    </select>
-  </label>
+  <div class="orbit-setting" role="group" aria-label="Camera settings">
+    <span class="orbit-heading">Camera</span>
+    <label class="orbit-switch" for="orbit-snap">
+      <span>Snap</span>
+      <input type="checkbox" id="orbit-snap" role="switch">
+      <span class="orbit-switch-track" aria-hidden="true"></span>
+    </label>
+    <div class="orbit-step">
+      <label for="orbit-grid" class="orbit-step-label">Step</label>
+      <div class="orbit-input">
+        <input id="orbit-grid" type="number" min="1" max="90" step="1" value="90" inputmode="numeric" aria-label="Camera snap step in degrees">
+        <span aria-hidden="true">°</span>
+      </div>
+      <div class="orbit-presets" aria-label="Preset angles">
+        <button type="button" data-orbit-step="45">45°</button>
+        <button type="button" data-orbit-step="90">90°</button>
+      </div>
+    </div>
+  </div>
   <div class="ui__background"></div>
 
   <div class="ui__game"></div>
@@ -322,15 +333,45 @@
   <script>
     (function () {
       const grid = document.getElementById('orbit-grid');
-      const saved = localStorage.getItem('cubeap-orbit-grid');
-      grid.value = ['0', '45', '90'].includes(saved) ? saved : '0';
-      grid.addEventListener('change', () => {
+      const snap = document.getElementById('orbit-snap');
+      const panel = grid.closest('.orbit-setting');
+      const presets = Array.from(panel.querySelectorAll('[data-orbit-step]'));
+      const saved = localStorage.getItem('cubeap-orbit-step') || localStorage.getItem('cubeap-orbit-grid');
+      const oldSnap = localStorage.getItem('cubeap-orbit-snap');
+      const normalize = value => Number.isFinite(value) ? Math.min(90, Math.max(1, Math.round(value))) : 90;
+      let step = normalize(Number(saved) || 90);
+      snap.checked = oldSnap === null ? localStorage.getItem('cubeap-orbit-grid') !== '0' : oldSnap === 'true';
+      function render() {
+        grid.value = step;
+        grid.disabled = !snap.checked;
+        panel.dataset.snapping = String(snap.checked);
+        presets.forEach(button => {
+          button.disabled = !snap.checked;
+          button.setAttribute('aria-pressed', String(Number(button.dataset.orbitStep) === step));
+        });
+      }
+      function apply() {
+        render();
         if (window.game && window.game.world) {
-          window.game.world.setOrbitGrid(Number(grid.value));
+          window.game.world.setOrbitSettings(snap.checked, step);
         } else {
-          localStorage.setItem('cubeap-orbit-grid', grid.value);
+          localStorage.setItem('cubeap-orbit-snap', String(snap.checked));
+          localStorage.setItem('cubeap-orbit-step', String(step));
         }
+      }
+      snap.addEventListener('change', apply);
+      grid.addEventListener('change', () => {
+        if (grid.value.trim() !== '') step = normalize(grid.valueAsNumber);
+        apply();
       });
+      grid.addEventListener('keydown', event => {
+        if (event.key === 'Enter') { event.preventDefault(); grid.blur(); }
+      });
+      presets.forEach(button => button.addEventListener('click', () => {
+        step = Number(button.dataset.orbitStep);
+        apply();
+      }));
+      render();
     })();
   </script>
   <script type="module" src="./aplogin.js"></script>
