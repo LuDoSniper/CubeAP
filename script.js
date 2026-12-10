@@ -125,6 +125,8 @@ class World extends Animation {
     const savedSnap = localStorage.getItem('cubeap-orbit-snap');
     this.orbitSnap = savedSnap === null ? localStorage.getItem('cubeap-orbit-grid') !== '0' : savedSnap === 'true';
     this.orbitGesture = null;
+    this.nativeOrbitPoses = null;
+    this.orbitControlPose = null;
     this.orbitSnapTween = null;
     this.orbitSnapTarget = null;
 
@@ -276,7 +278,11 @@ class World extends Animation {
 
   beginOrbitGesture() {
     this.finishOrbitSnap();
-    this.orbitGesture = { base: this.orbitOrientation.clone(), x: 0, y: 0, axis: null, angle: 0 };
+    const base = this.orbitOrientation.clone();
+    this.orbitGesture = {
+      base, frame: this.getViewControlFrame(base), x: 0, y: 0,
+      axis: null, angle: 0, pixels: 0
+    };
   }
 
   orbitCamera(dx, dy) {
@@ -286,13 +292,20 @@ class World extends Animation {
     if (this.orbitSnap) {
       g.x += dx;
       g.y += dy;
-      if (!g.axis && Math.hypot(g.x, g.y) >= 3) {
-        g.horizontal = Math.abs(g.x) >= Math.abs(g.y);
-        const screenAxis = new THREE.Vector3(g.horizontal ? 0 : 1, g.horizontal ? 1 : 0, 0).applyQuaternion(g.base);
-        g.axis = this.nearestWorldAxis(screenAxis);
+      if (!g.axis) {
+        const x = Math.abs(g.x), y = Math.abs(g.y);
+        const dominant = Math.max(x, y), secondary = Math.min(x, y);
+        // Ignore pointer jitter and ambiguous diagonal starts. Lock once per drag.
+        if (dominant < 9 || (dominant < 24 && dominant < secondary * 1.3)) return;
+        g.horizontal = x >= y;
+        // A single orthogonal player frame avoids x/z tie flips at corner views.
+        const axis = new THREE.Vector3(g.horizontal ? 0 : 1, g.horizontal ? 1 : 0, 0);
+        g.axis = this.nearestWorldAxis(axis.applyQuaternion(g.frame));
       }
-      if (!g.axis) return;
-      g.angle = -(g.horizontal ? g.x : g.y) * sensitivity;
+      g.pixels = g.horizontal ? g.x : g.y;
+      const step = this.orbitGrid * Math.PI / 180;
+      const dragSensitivity = Math.max(0.009, step / 105);
+      g.angle = -g.pixels * dragSensitivity;
       this.orbitOrientation.copy(this.rotateOrbitFrom(g.base, g.axis, g.angle));
     } else {
       // Free orbit uses the screen axes, so motion remains continuous even at the poles.
@@ -343,12 +356,16 @@ class World extends Animation {
     this.orbitGesture = null;
     if (!this.orbitSnap || !g || !g.axis) return;
     const step = this.orbitGrid * Math.PI / 180;
-    const angle = Math.sign(g.angle) * Math.round(Math.abs(g.angle) / step) * step;
+    let count = Math.round(Math.abs(g.angle) / step);
+    // A deliberate short drag should advance a step, not snap back to its start.
+    if (!count && Math.abs(g.pixels) >= 28) count = 1;
+    const angle = Math.sign(g.angle) * count * step;
     this.animateOrbitTo(this.rotateOrbitFrom(g.base, g.axis, angle));
   }
 
-  nearestNativeOrbit() {
-    // All 24 cube orientations, generated from 90-degree world-axis rotations.
+  getNativeOrbitPoses() {
+    if (this.nativeOrbitPoses) return this.nativeOrbitPoses;
+    // The 24 proper rotations of a cube, relative to the original corner view.
     const axes = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
     const poses = [this.orbitHome.clone()];
     for (let i = 0; i < poses.length; i++) {
@@ -357,7 +374,47 @@ class World extends Animation {
         if (!poses.some(p => Math.abs(p.dot(candidate)) > 1 - 1e-8)) poses.push(candidate);
       }
     }
-    return poses.reduce((best, p) => Math.abs(p.dot(this.orbitOrientation)) > Math.abs(best.dot(this.orbitOrientation)) ? p : best);
+    this.nativeOrbitPoses = poses;
+    return poses;
+  }
+
+  nearestNativeOrbit(orientation = this.orbitOrientation) {
+    return this.getNativeOrbitPoses().reduce((best, p) =>
+      Math.abs(p.dot(orientation)) > Math.abs(best.dot(orientation)) + 1e-10 ? p : best
+    );
+  }
+
+  getViewControlFrame(orientation = this.orbitSnapTarget || this.orbitOrientation) {
+    const nearest = this.nearestNativeOrbit(orientation);
+    // At 45-degree boundaries, preserve the previous discrete frame until
+    // the new one is clearly closer. All six face directions remain distinct.
+    const previous = this.orbitControlPose;
+    if (!previous || Math.abs(nearest.dot(orientation)) > Math.abs(previous.dot(orientation)) + 0.012) {
+      this.orbitControlPose = nearest;
+    }
+    return this.orbitControlPose.clone().multiply(this.orbitHome.clone().inverse()).normalize();
+  }
+
+  mapViewMove(descriptor) {
+    const face = descriptor.charAt(0);
+    const suffix = descriptor.slice(1);
+    const vectors = {
+      R: [1, 0, 0], L: [-1, 0, 0], U: [0, 1, 0], D: [0, -1, 0],
+      F: [0, 0, 1], B: [0, 0, -1],
+      x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1]
+    };
+    if (!vectors[face]) return descriptor;
+    const axis = this.nearestWorldAxis(new THREE.Vector3(...vectors[face]).applyQuaternion(this.getViewControlFrame()));
+    const key = ['x', 'y', 'z'].find(k => axis[k] !== 0);
+    const sign = axis[key];
+    if (face === face.toLowerCase()) {
+      // A negative axis reverses whole-cube rotation direction.
+      return key + (sign < 0 && suffix !== '2' ? (suffix === "'" ? '' : "'") : suffix);
+    }
+    const names = { x: ['L', 'R'], y: ['D', 'U'], z: ['B', 'F'] };
+    // A face turn is clockwise as viewed from outside that face, so its
+    // modifier is unchanged even when the mapped axis is negative.
+    return names[key][sign > 0 ? 1 : 0] + suffix;
   }
 
   setOrbitSettings(enabled, degrees) {
@@ -1932,13 +1989,17 @@ class Controls {
 
       // Apply move
       if (moveDescriptor !== '') {
+        event.preventDefault();
         window.dispatchEvent(new MouseEvent("mouseup"));
-        const face = moveDescriptor.charAt( 0 );
+        // Only player keyboard input is view-relative. Scrambles, DeathLink
+        // and undo continue using their existing logical/world coordinates.
+        const mapped = this.game.world.mapViewMove(moveDescriptor);
+        const face = mapped.charAt( 0 );
         if (['L', 'R', 'U', 'D', 'F', 'B'].includes(face)) {
-          this.moveSide(moveDescriptor, true);
+          this.moveSide(mapped, true);
         }
         if(['x', 'y', 'z'].includes(face)) {
-          this.moveRotation(moveDescriptor);
+          this.moveRotation(mapped);
         }
       }
 
