@@ -108,6 +108,15 @@ class World extends Animation {
     this.orbitYaw = Math.PI / 4;
     this.orbitPitch = Math.atan( 1 / Math.sqrt( 2 ) );
     this.orbitDistance = 1;
+    this.orbitGrid = Number(localStorage.getItem('cubeap-orbit-grid')) || 0;
+    if (![0, 45, 90].includes(this.orbitGrid)) this.orbitGrid = 0;
+    this.orbitSnapTween = null;
+    this.orbitSnapTarget = null;
+    if (this.orbitGrid) {
+      const target = this.getOrbitSnapTarget();
+      this.orbitYaw = target.yaw;
+      this.orbitPitch = target.pitch;
+    }
 
     this.stage = { width: 2, height: 3 };
     this.fov = 10;
@@ -167,6 +176,12 @@ class World extends Animation {
       this.orbitDistance * Math.sin( this.orbitPitch ),
       horizontal * Math.cos( this.orbitYaw )
     );
+    // Analytic up vector remains valid even when looking straight down/up.
+    this.camera.up.set(
+      -Math.sin( this.orbitYaw ) * Math.sin( this.orbitPitch ),
+      Math.cos( this.orbitPitch ),
+      -Math.cos( this.orbitYaw ) * Math.sin( this.orbitPitch )
+    );
     this.camera.lookAt( this.scene.position );
     this.camera.updateMatrixWorld( true );
   }
@@ -174,9 +189,66 @@ class World extends Animation {
   orbitCamera( dx, dy ) {
     const sensitivity = 0.006;
     this.orbitYaw = ( this.orbitYaw - dx * sensitivity ) % ( Math.PI * 2 );
-    const limit = Math.PI / 2 - 0.1;
+    const limit = Math.PI / 2;
     this.orbitPitch = Math.max( -limit, Math.min( limit, this.orbitPitch + dy * sensitivity ) );
     this.updateOrbitCamera();
+  }
+
+  getOrbitSnapTarget() {
+    const step = this.orbitGrid * Math.PI / 180;
+    if (!step) return { yaw: this.orbitYaw, pitch: this.orbitPitch };
+    return {
+      yaw: Math.round(this.orbitYaw / step) * step,
+      pitch: Math.max(-Math.PI / 2, Math.min(Math.PI / 2, Math.round(this.orbitPitch / step) * step))
+    };
+  }
+
+  finishOrbitSnap() {
+    if (!this.orbitSnapTween) return;
+    this.orbitSnapTween.stop();
+    this.orbitSnapTween = null;
+    const target = this.orbitSnapTarget;
+    this.orbitSnapTarget = null;
+    this.orbitYaw = target.yaw;
+    this.orbitPitch = target.pitch;
+    this.updateOrbitCamera();
+  }
+
+  snapOrbitCamera() {
+    this.finishOrbitSnap();
+    if (!this.orbitGrid) return;
+    const target = this.getOrbitSnapTarget();
+    const yaw = this.orbitYaw, pitch = this.orbitPitch;
+    if (Math.abs(target.yaw - yaw) + Math.abs(target.pitch - pitch) < 1e-8) return;
+    this.orbitSnapTarget = target;
+    this.orbitSnapTween = new Tween({
+      duration: 180,
+      easing: Easing.Sine.Out(),
+      onUpdate: tween => {
+        this.orbitYaw = yaw + (target.yaw - yaw) * tween.value;
+        this.orbitPitch = pitch + (target.pitch - pitch) * tween.value;
+        this.updateOrbitCamera();
+      },
+      onComplete: () => {
+        this.orbitYaw = target.yaw;
+        this.orbitPitch = target.pitch;
+        this.orbitSnapTween = null;
+        this.orbitSnapTarget = null;
+        this.updateOrbitCamera();
+      }
+    });
+  }
+
+  setOrbitGrid(degrees) {
+    if (![0, 45, 90].includes(degrees)) return;
+    if (this.orbitSnapTween) {
+      this.orbitSnapTween.stop();
+      this.orbitSnapTween = null;
+      this.orbitSnapTarget = null;
+    }
+    this.orbitGrid = degrees;
+    localStorage.setItem('cubeap-orbit-grid', String(degrees));
+    this.snapOrbitCamera();
   }
 
   createLights() {
@@ -1552,6 +1624,7 @@ class Controls {
 
   addAdditionalKeyListener() {
     document.addEventListener('keydown', event => {
+      if (event.target && event.target.id === 'orbit-grid') return;
       let eventKey = event.key;
 
       // Use this to deathlink the layer when P is pressed
@@ -1633,6 +1706,7 @@ class Controls {
 
   disable() {
 
+    if (this.orbitDrag !== null) this.game.world.snapOrbitCamera();
     this.orbitDrag = null;
     this.draggable.disable();
     this.enabled = false;
@@ -1648,6 +1722,7 @@ class Controls {
       if ( this.scramble !== null ) return;
       if ( this.state === PREPARING || this.state === ROTATING || this.deathlinksInProgress > 0 || this.state === ANIMATING ) return;
 
+      this.game.world.finishOrbitSnap();
       this.gettingDrag = this.state === ANIMATING;
 
       const edgeIntersect = this.getIntersect( position.current, this.edges, false );
@@ -1772,6 +1847,7 @@ class Controls {
 
       if ( this.orbitDrag !== null ) {
         this.orbitDrag = null;
+        this.game.world.snapOrbitCamera();
         return;
       }
 
