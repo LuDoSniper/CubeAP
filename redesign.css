@@ -254,3 +254,61 @@ kbd { border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; backg
   .ui .game-hud .text--timer { font-size: 23px; }
   .ui .game-hud .text--correctness2 { font-size: 12px; }
 }
+
+/* Rendering mode uses the same switch language as Snap and Idle. */
+.studio-switch { border-left: 1px solid var(--line); padding-left: 12px; }
+.game-hud {
+  top: 72px;
+  left: 24px;
+  right: 24px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.hud-progress { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; }
+.ui .game-hud .text--correctness {
+  font-size: clamp(18px, 2.2vw, 25px);
+  letter-spacing: -.025em;
+  font-weight: 680;
+}
+.ui .game-hud .text--correctness2 {
+  font-size: 13px;
+  letter-spacing: .025em;
+}
+.ui .game-hud .text--timer {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: clamp(30px, 4vw, 42px);
+  line-height: 1;
+  font-weight: 650;
+  letter-spacing: -.045em;
+}
+@media (max-width: 700px) {
+  .studio-switch { padding-left: 8px; }
+  .game-hud { left: 16px; right: 16px; grid-template-columns: 1fr auto; }
+  .ui .game-hud .text--timer { grid-column: 2; justify-self: end; }
+  .ui .game-hud .text--correctness { font-size: 18px; }
+}
+@media (max-width: 520px) {
+  .orbit-setting { top: 54px; right: 10px; left: 10px; justify-content: center; gap: 7px; }
+  .studio-switch { padding-left: 6px; }
+  .game-hud { top: 111px; }
+  .ui .game-hud .text--timer { font-size: 30px; }
+  .ui .game-hud .text--correctness2 { font-size: 12px; }
+  .ui__version { padding-top: 99px; }
+}
+@media (max-width: 350px) {
+  .orbit-setting { gap: 4px; padding: 6px 4px; }
+  .orbit-switch { gap: 3px; }
+  .orbit-switch-track { width: 30px; }
+  .orbit-switch input:checked + .orbit-switch-track::after { transform: translateX(10px); }
+  .orbit-step, .idle-switch, .studio-switch { padding-left: 5px; }
+}
+@media (max-height: 480px) and (min-width: 521px) {
+  .game-hud { top: 60px; }
+  .hud-progress { gap: 3px; }
+  .ui .game-hud .text--correctness { font-size: 17px; }
+  .ui .game-hud .text--correctness2 { font-size: 11px; }
+  .ui .game-hud .text--timer { font-size: 30px; }
+}
