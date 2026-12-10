@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <title>Twisty Cube</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
   <meta name="viewport" content="width=device-width,height=device-height,user-scalable=no,initial-scale=1.0,maximum-scale=1.0,minimum-scale=1.0"><link rel="stylesheet" href="./style.css">
 
 </head>
@@ -19,85 +20,49 @@
 
 
 <!-- Login screen -->
-<div class="login-container" id="login-container" style="font-size: 14px;">
-  <h2 class="login-heading" style="font-size: 5em;">🧊 Twisty Cube 🧊</h2>
-  <div style="width: 100%; font-family: Verdana, Geneva, sans-serif; font-size: 14px;"></div>
-        <hr style="border: 5px solid #555599; margin: 8px 0; width: 100px;">
-      <div style="margin-top: 5px; font-size: 0.9em; color: white; padding: 10px; text-align: center; border-radius: 10px;">
-        <div style="color: #fff; font-size: 30px; font-weight: bold; margin-bottom: 8px;">Archipelago</div>
-        <label for="hostport" class="login-label" style="font-size: 18px;">Host and Port</label>
-        <input type="text" id="hostport" name="hostport" class="login-input" value="archipelago.gg:38281" placeholder="Example: archipelago.gg:38281" 
-        style="font-family: Arial, Helvetica, sans-serif; text-transform: none;">
-        <label for="name" class="login-label" style="font-size: 18px;">Player Name</label>
-        <input type="text" id="name" name="name" class="login-input"
-            value="Loading website...." placeholder="Example: Yachty"
-            style="font-family: Arial, Helvetica, sans-serif; text-transform: none;">
-        <label for="name" class="login-label" style="font-size: 18px;">Password</label>
-        <input type="password" id="password" name="password" class="login-input" value="" placeholder="Leave blank if no password"
-            style="font-family: Arial, Helvetica, sans-serif; text-transform: none;">
-        <input type="submit" value="Login & Connect" id="loginbutton" class="login-submit" style="font-size: 20px;">
-        <label id="error-label" class="login-label" style="color: red;"></label>
-      </div>
-      <!-- <hr style="border: 5px solid #555599; margin: 8px 0;"> -->
-
-        <span style="display:inline-flex; align-items:center; gap:8px; white-space:nowrap; font-family: Arial, Helvetica, sans-serif; text-transform: none;">
-          Archipelago Deathlink Setting: when someone deathlinks,
-        </span>
-        <span style="display:inline-flex; align-items:center; gap:8px; white-space:nowrap; font-family: Arial, Helvetica, sans-serif; text-transform: none;">
-          randomly scramble
-            <select id="deathlink-scramble" style="font-family: inherit; text-transform: none; margin: 0 4px;">
-            <option value="0">0</option>
-            <option value="1">1</option>
-            <option value="2">2</option>
-            <option value="5">5</option>
-            <option value="10">10</option>
-            <option value="100">100</option>
-            </select>
-            <script>
-            (function(){
-              const key = 'deathlink-scramble';
-              const el = document.getElementById('deathlink-scramble');
-              // Restore saved value (if any)
-              const saved = localStorage.getItem(key);
-              if (saved !== null) el.value = saved;
-              // Persist changes
-              el.addEventListener('change', () => localStorage.setItem(key, el.value));
-            })();
-            </script>
-          times.
-        </span>
-        <span style="display:inline-flex; align-items:center; gap:8px; white-space:nowrap; font-family: Arial, Helvetica, sans-serif; text-transform: none;">
-          <input type="checkbox" id="show-deathlinks" style="transform: scale(1.5);">
-          <script>
-            (function(){
-              const key = 'show-deathlinks';
-              const el = document.getElementById('show-deathlinks');
-              // Initialize from localStorage
-              el.checked = localStorage.getItem(key) === 'true';
-              // Persist changes
-              el.addEventListener('change', () => localStorage.setItem(key, el.checked ? 'true' : 'false'));
-            })();
-          </script>
-          <label for="show-deathlinks" style="cursor: pointer; text-transform: none;" > Show cause of deathlink on-screen</label>
-        </span>
-
-      <hr style="border: 5px solid #555599; margin: 8px 0;">
-      <div style="margin-top: 5px; font-size: 0.9em; color: white; padding: 10px; text-align: center; border-radius: 10px;">
-        <div style="color: #fff; font-size: 30px; font-weight: bold; margin-bottom: 8px;">Try it out solo</div>
-        <input type="checkbox" name="randomize_layout" value="randomize_layout">­
-        <label for="randomize_layout">Randomize color layout</label>
-        <div style="display: flex; gap: 10px;">
-          <input type="submit" value="2 x 2 x 2" id="solobutton222" class="login-submit" style="font-size: 16px;text-transform: none;">
-          <input type="submit" value="3 x 3 x 3" id="solobutton333" class="login-submit" style="font-size: 16px;text-transform: none;">
-          <input type="submit" value="4 x 4 x 4" id="solobutton444" class="login-submit" style="font-size: 16px;text-transform: none;">
-          <input type="submit" value="5 x 5 x 5" id="solobutton555" class="login-submit" style="font-size: 16px;text-transform: none;">
-        </div>
-      </div>
-      <div style="margin-top: 5px; font-size: 0.9em; color: white; padding: 10px; text-align: center; border-radius: 10px;">
-        Credits: original game by<br>
-        <a href="https://codepen.io/bsehovac/pen/EMyWVv" target="_blank" rel="noopener noreferrer" style="color: #b3e5fc; text-decoration: underline;">codepen.io/bsehovac/pen/EMyWVv</a>
-      </div>
+<div class="login-container" id="login-container">
+  <main class="shell">
+    <header class="shell-header"><div class="brand"><svg class="brand-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M20 3 35 11.5V28.5L20 37 5 28.5V11.5L20 3Z M5 11.5 20 20 35 11.5 M20 20V37 M12.5 7.25 27.5 15.75V32.75 M27.5 7.25 12.5 15.75V32.75" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>Twisty Cube</div><button type="button" class="theme-toggle" id="theme-toggle">Light mode</button></header>
+    <section class="hero"><div class="eyebrow">CubeAP / Play</div><h1>Every turn counts.</h1><p>Solve your way through a multiworld adventure, or practice at your own pace.</p></section>
+    <div class="mode-grid">
+      <section class="mode-panel" aria-labelledby="ap-heading"><div class="mode-index">01 / MULTIWORLD</div><h2 id="ap-heading">Archipelago</h2><p>Connect to your world and unlock stickers together.</p>
+        <label for="hostport" class="login-label">Server address</label><input type="text" id="hostport" name="hostport" class="login-input" value="archipelago.gg:38281" placeholder="archipelago.gg:38281" spellcheck="false">
+        <div class="field-row"><div><label for="name" class="login-label">Player name</label><input type="text" id="name" name="name" class="login-input" placeholder="Player1" spellcheck="false"></div><div><label for="password" class="login-label">Password (optional)</label><input type="password" id="password" name="password" class="login-input" placeholder="No password"></div></div>
+        <input type="submit" value="Connect to world" id="loginbutton" class="login-submit"><label id="error-label" class="login-label" role="alert"></label>
+        <details class="deathlink"><summary>DeathLink settings</summary><label class="setting-row" for="deathlink-scramble">Scramble moves on DeathLink <select id="deathlink-scramble"><option>0</option><option>1</option><option>2</option><option>5</option><option>10</option><option>100</option></select></label><label class="check-row" for="show-deathlinks"><input type="checkbox" id="show-deathlinks">Show cause of DeathLink on screen</label></details>
+      </section>
+      <section class="mode-panel" aria-labelledby="solo-heading"><div class="mode-index">02 / PRACTICE</div><h2 id="solo-heading">Solo play</h2><p>Choose your cube size and start a local game.</p><div class="size-grid">
+        <input type="submit" value="2 × 2 × 2" id="solobutton222" class="login-submit"><input type="submit" value="3 × 3 × 3" id="solobutton333" class="login-submit"><input type="submit" value="4 × 4 × 4" id="solobutton444" class="login-submit"><input type="submit" value="5 × 5 × 5" id="solobutton555" class="login-submit"></div>
+        <label class="check-row" for="randomize_layout"><input type="checkbox" name="randomize_layout" id="randomize_layout" value="randomize_layout">Randomize color layout</label><div class="control-note">Keyboard controls <div class="key-row"><kbd>F</kbd><kbd>B</kbd><kbd>L</kbd><kbd>R</kbd><kbd>U</kbd><kbd>D</kbd><kbd>Shift</kbd><kbd>Backspace</kbd></div></div>
+      </section>
+    </div>
+    <footer class="shell-footer"><span>Original cube by <a href="https://codepen.io/bsehovac/pen/EMyWVv" target="_blank" rel="noopener noreferrer">bsehovac</a></span><a href="https://github.com/spineraks-org/CubeAP" target="_blank" rel="noopener noreferrer">Original project on GitHub</a></footer>
+  </main>
 </div>
+<script>
+  (function () {
+    const root = document.documentElement;
+    const button = document.getElementById('theme-toggle');
+    function applyTheme(theme) {
+      root.dataset.theme = theme;
+      button.textContent = theme === 'light' ? 'Dark mode' : 'Light mode';
+      button.setAttribute('aria-pressed', String(theme === 'light'));
+    }
+    applyTheme(localStorage.getItem('cubeap-ui-theme') === 'light' ? 'light' : 'dark');
+    button.addEventListener('click', () => {
+      const theme = root.dataset.theme === 'light' ? 'dark' : 'light';
+      localStorage.setItem('cubeap-ui-theme', theme);
+      applyTheme(theme);
+    });
+    const scramble = document.getElementById('deathlink-scramble');
+    const show = document.getElementById('show-deathlinks');
+    const saved = localStorage.getItem('deathlink-scramble');
+    if (saved !== null) scramble.value = saved;
+    show.checked = localStorage.getItem('show-deathlinks') === 'true';
+    scramble.addEventListener('change', () => localStorage.setItem('deathlink-scramble', scramble.value));
+    show.addEventListener('change', () => localStorage.setItem('show-deathlinks', show.checked));
+  })();
+</script>
 
 <script>
   function getUrlParameter(name) {
@@ -161,6 +126,7 @@
     border: 1px solid rgba(255,255,255,0.06);
   }
 </style>
+<link rel="stylesheet" href="./redesign.css">
 
 
 
@@ -215,6 +181,7 @@
 
 <div class="ui" id = "ui" style="display: none;">
 
+  <button type="button" class="game-home" id="game-home">← Home</button>
   <div class="ui__background"></div>
 
   <div class="ui__game"></div>
@@ -343,6 +310,7 @@
 <!-- partial -->
   <script src='https://cdnjs.cloudflare.com/ajax/libs/three.js/95/three.min.js'></script>
   <script src="./script.js"></script>
+  <script>document.getElementById("game-home").addEventListener("click", () => { if (confirm("Return to the home screen?")) window.location.assign(window.location.pathname); });</script>
   <script type="module" src="./aplogin.js"></script>
   <script type="module" src="./soloplay.js"></script>
 
