@@ -342,3 +342,28 @@ kbd { border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; backg
   .orbit-switch { gap: 2px; }
   .orbit-input { padding-left: 4px; padding-right: 4px; }
 }
+
+/* Keyboard animation timing stays accessible while solving, separate from camera controls. */
+.keyboard-setting {
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  z-index: 7;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--muted);
+  font: 600 12px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-transform: none;
+}
+.keyboard-setting * { text-transform: none; }
+.keyboard-setting .orbit-input input { width: 38px; }
+.keyboard-setting label { color: var(--ink); }
+@media (max-width: 520px) {
+  .keyboard-setting { bottom: 10px; right: 10px; padding: 5px 7px; gap: 5px; font-size: 11px; }
+}
