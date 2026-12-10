@@ -104,6 +104,10 @@ class World extends Animation {
     this.container.appendChild( this.renderer.domElement );
 
     this.camera = new THREE.PerspectiveCamera( 2, 1, 0.1, 10000 );
+    // Camera orbit is visual only: the cube stays on its logical quarter-turn grid.
+    this.orbitYaw = Math.PI / 4;
+    this.orbitPitch = Math.atan( 1 / Math.sqrt( 2 ) );
+    this.orbitDistance = 1;
 
     this.stage = { width: 2, height: 3 };
     this.fov = 10;
@@ -142,8 +146,8 @@ class World extends Animation {
 
     distance *= 0.5;
 
-    this.camera.position.set( distance, distance, distance);
-    this.camera.lookAt( this.scene.position );
+    this.orbitDistance = distance * Math.sqrt( 3 );
+    this.updateOrbitCamera();
     this.camera.updateProjectionMatrix();
 
     const docFontSize = ( aspect < this.camera.aspect )
@@ -154,6 +158,25 @@ class World extends Animation {
 
     if ( this.onResize ) this.onResize.forEach( cb => cb() );
 
+  }
+
+  updateOrbitCamera() {
+    const horizontal = this.orbitDistance * Math.cos( this.orbitPitch );
+    this.camera.position.set(
+      horizontal * Math.sin( this.orbitYaw ),
+      this.orbitDistance * Math.sin( this.orbitPitch ),
+      horizontal * Math.cos( this.orbitYaw )
+    );
+    this.camera.lookAt( this.scene.position );
+    this.camera.updateMatrixWorld( true );
+  }
+
+  orbitCamera( dx, dy ) {
+    const sensitivity = 0.006;
+    this.orbitYaw = ( this.orbitYaw - dx * sensitivity ) % ( Math.PI * 2 );
+    const limit = Math.PI / 2 - 0.1;
+    this.orbitPitch = Math.max( -limit, Math.min( limit, this.orbitPitch + dy * sensitivity ) );
+    this.updateOrbitCamera();
   }
 
   createLights() {
@@ -1354,6 +1377,7 @@ class Controls {
     this.deathlinkMoves = 0;
     this.deathlinksInProgress = 0;
     this.dragResolve = () => {};
+    this.orbitDrag = null;
 
     this.initDraggable();
 
@@ -1609,6 +1633,7 @@ class Controls {
 
   disable() {
 
+    this.orbitDrag = null;
     this.draggable.disable();
     this.enabled = false;
 
@@ -1627,11 +1652,9 @@ class Controls {
 
       const edgeIntersect = this.getIntersect( position.current, this.edges, false );
 
-      if ( edgeIntersect !== false ) {
-
-        this.dragIntersect = this.getIntersect( position.current, this.game.cube.cubes, true );
-
-      }
+      this.dragIntersect = edgeIntersect !== false
+        ? this.getIntersect( position.current, this.game.cube.cubes, true )
+        : false;
 
       if ( edgeIntersect !== false && this.dragIntersect !== false ) {
 
@@ -1650,12 +1673,9 @@ class Controls {
 
       } else {
 
-        this.dragNormal = new THREE.Vector3( 0, 0, 1 );
-        this.flipType = 'cube';
-
-        this.helper.position.set( 0, 0, 0 );
-        this.helper.rotation.set( 0, Math.PI / 4, 0 );
-        this.helper.updateMatrixWorld();
+        // Dragging outside the cube orbits the camera freely, without a puzzle move.
+        this.orbitDrag = position.current.clone();
+        return;
 
       }
 
@@ -1669,6 +1689,16 @@ class Controls {
     };
 
     this.draggable.onDragMove = position => {
+
+      if ( this.orbitDrag !== null ) {
+        const dx = position.current.x - this.orbitDrag.x;
+        const dy = position.current.y - this.orbitDrag.y;
+        if ( Number.isFinite( dx ) && Number.isFinite( dy ) ) {
+          this.game.world.orbitCamera( dx, dy );
+          this.orbitDrag.copy( position.current );
+        }
+        return;
+      }
 
       if ( this.scramble !== null ) return;
       if ( this.state === STILL || ( this.state === ANIMATING && this.gettingDrag === false ) || this.deathlinksInProgress > 0 ) return;
@@ -1739,6 +1769,11 @@ class Controls {
     };
 
     this.draggable.onDragEnd = position => {
+
+      if ( this.orbitDrag !== null ) {
+        this.orbitDrag = null;
+        return;
+      }
 
       if ( this.scramble !== null || this.deathlinksInProgress > 0 ) return;
       if ( this.state !== ROTATING ) {
