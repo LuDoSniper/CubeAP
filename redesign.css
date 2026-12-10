@@ -123,7 +123,7 @@ kbd { border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; backg
   @keyframes shell-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 }
 
-/* Accessible camera mode switch, available without leaving the current solve. */
+/* Camera settings share the home screen's panel, field and accent tokens. */
 .orbit-setting {
   position: absolute;
   top: 14px;
@@ -132,29 +132,43 @@ kbd { border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; backg
   pointer-events: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 5px 8px 5px 11px;
+  gap: 12px;
+  padding: 8px 10px 8px 13px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 12px;
   background: var(--panel);
   color: var(--muted);
   font: 600 12px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-  text-transform: none;
+  box-shadow: 0 4px 18px #0001;
 }
-.orbit-setting select {
-  font: inherit;
-  color: var(--ink);
-  text-transform: none;
-  background: var(--field);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 5px 8px;
-  cursor: pointer;
+.orbit-setting *, .orbit-setting { text-transform: none; }
+.orbit-heading { color: var(--ink); font-weight: 700; }
+.orbit-switch { display: flex; align-items: center; gap: 7px; cursor: pointer; position: relative; }
+.orbit-switch input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.orbit-switch-track { width: 34px; height: 20px; border-radius: 20px; background: var(--field); border: 1px solid var(--line); position: relative; transition: background .18s, border-color .18s; }
+.orbit-switch-track::after { content: ""; position: absolute; width: 12px; height: 12px; left: 3px; top: 3px; border-radius: 50%; background: var(--muted); transition: transform .18s, background .18s; }
+.orbit-switch input:checked + .orbit-switch-track { background: var(--accent); border-color: var(--accent); }
+.orbit-switch input:checked + .orbit-switch-track::after { transform: translateX(14px); background: var(--accent-ink); }
+.orbit-switch input:focus-visible + .orbit-switch-track { outline: 2px solid var(--accent); outline-offset: 3px; }
+.orbit-step { display: flex; align-items: center; gap: 6px; border-left: 1px solid var(--line); padding-left: 12px; transition: opacity .18s; }
+.orbit-input { display: flex; align-items: center; gap: 2px; padding: 4px 7px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); color: var(--muted); }
+.orbit-input input { appearance: textfield; -moz-appearance: textfield; width: 24px; border: 0; padding: 0; background: transparent; color: var(--ink); font: inherit; text-align: right; cursor: text; user-select: text; }
+.orbit-input input::-webkit-inner-spin-button, .orbit-input input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.orbit-input:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.orbit-presets { display: flex; align-items: center; gap: 3px; }
+.orbit-presets button { border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; background: transparent; color: var(--muted); cursor: pointer; font: inherit; }
+.orbit-presets button:hover:not(:disabled) { color: var(--ink); border-color: var(--line); }
+.orbit-presets button[aria-pressed="true"] { color: var(--accent); background: var(--field); border-color: var(--line); }
+.orbit-presets button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.orbit-setting[data-snapping="false"] .orbit-step { opacity: .48; }
+.orbit-step :disabled { cursor: not-allowed; }
+.ui__version { padding-top: 66px; }
+@media (max-width: 520px) {
+  .orbit-setting { gap: 7px; padding: 6px 7px; font-size: 11px; }
+  .orbit-step { padding-left: 7px; gap: 4px; }
+  .orbit-heading, .orbit-presets, .orbit-step-label { display: none; }
+  .ui__version { padding-top: 55px; }
 }
-.orbit-setting select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.ui__version { padding-top: 60px; }
-@media (max-width: 480px) {
-  .orbit-setting { gap: 4px; padding: 3px 4px 3px 7px; font-size: 11px; }
-  .orbit-setting select { padding: 4px; }
-  .ui__version { padding-top: 53px; }
+@media (prefers-reduced-motion: reduce) {
+  .orbit-switch-track, .orbit-switch-track::after, .orbit-step { transition: none; }
 }
