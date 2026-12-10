@@ -104,19 +104,20 @@ class World extends Animation {
     this.container.appendChild( this.renderer.domElement );
 
     this.camera = new THREE.PerspectiveCamera( 2, 1, 0.1, 10000 );
-    // Camera orbit is visual only: the cube stays on its logical quarter-turn grid.
-    this.orbitYaw = Math.PI / 4;
-    this.orbitPitch = Math.atan( 1 / Math.sqrt( 2 ) );
+    // The original camera pose looks down a body diagonal of the cube.
+    // Snap gestures rotate this pose by relative steps, never absolute Euler angles.
+    this.camera.position.set(1, 1, 1);
+    this.camera.lookAt(this.scene.position);
+    this.orbitHome = this.camera.quaternion.clone();
+    this.orbitOrientation = this.orbitHome.clone();
     this.orbitDistance = 1;
-    this.orbitGrid = Number(localStorage.getItem('cubeap-orbit-grid')) || 0;
-    if (![0, 45, 90].includes(this.orbitGrid)) this.orbitGrid = 0;
+    this.orbitGrid = Number(localStorage.getItem('cubeap-orbit-step') || localStorage.getItem('cubeap-orbit-grid')) || 90;
+    this.orbitGrid = this.validOrbitStep(this.orbitGrid);
+    const savedSnap = localStorage.getItem('cubeap-orbit-snap');
+    this.orbitSnap = savedSnap === null ? localStorage.getItem('cubeap-orbit-grid') !== '0' : savedSnap === 'true';
+    this.orbitGesture = null;
     this.orbitSnapTween = null;
     this.orbitSnapTarget = null;
-    if (this.orbitGrid) {
-      const target = this.getOrbitSnapTarget();
-      this.orbitYaw = target.yaw;
-      this.orbitPitch = target.pitch;
-    }
 
     this.stage = { width: 2, height: 3 };
     this.fov = 10;
@@ -169,69 +170,87 @@ class World extends Animation {
 
   }
 
+  validOrbitStep(degrees) {
+    return Number.isFinite(degrees) ? Math.max(1, Math.min(90, Math.round(degrees))) : 90;
+  }
+
   updateOrbitCamera() {
-    const horizontal = this.orbitDistance * Math.cos( this.orbitPitch );
-    this.camera.position.set(
-      horizontal * Math.sin( this.orbitYaw ),
-      this.orbitDistance * Math.sin( this.orbitPitch ),
-      horizontal * Math.cos( this.orbitYaw )
-    );
-    // Analytic up vector remains valid even when looking straight down/up.
-    this.camera.up.set(
-      -Math.sin( this.orbitYaw ) * Math.sin( this.orbitPitch ),
-      Math.cos( this.orbitPitch ),
-      -Math.cos( this.orbitYaw ) * Math.sin( this.orbitPitch )
-    );
-    this.camera.lookAt( this.scene.position );
-    this.camera.updateMatrixWorld( true );
+    this.camera.position.set(0, 0, this.orbitDistance).applyQuaternion(this.orbitOrientation);
+    this.camera.position.add(this.scene.position);
+    this.camera.quaternion.copy(this.orbitOrientation);
+    this.camera.up.set(0, 1, 0).applyQuaternion(this.orbitOrientation);
+    this.camera.updateMatrixWorld(true);
   }
 
-  orbitCamera( dx, dy ) {
+  rotateOrbitFrom(base, axis, angle) {
+    return new THREE.Quaternion().setFromAxisAngle(axis, angle).multiply(base).normalize();
+  }
+
+  nearestWorldAxis(direction) {
+    const axis = new THREE.Vector3();
+    const keys = ['x', 'y', 'z'];
+    const key = keys.reduce((best, k) => Math.abs(direction[k]) > Math.abs(direction[best]) ? k : best);
+    axis[key] = Math.sign(direction[key]) || 1;
+    return axis;
+  }
+
+  beginOrbitGesture() {
+    this.finishOrbitSnap();
+    this.orbitGesture = { base: this.orbitOrientation.clone(), x: 0, y: 0, axis: null, angle: 0 };
+  }
+
+  orbitCamera(dx, dy) {
     const sensitivity = 0.006;
-    this.orbitYaw = ( this.orbitYaw - dx * sensitivity ) % ( Math.PI * 2 );
-    const limit = Math.PI / 2;
-    this.orbitPitch = Math.max( -limit, Math.min( limit, this.orbitPitch + dy * sensitivity ) );
+    if (!this.orbitGesture) this.beginOrbitGesture();
+    const g = this.orbitGesture;
+    if (this.orbitSnap) {
+      g.x += dx;
+      g.y += dy;
+      if (!g.axis && Math.hypot(g.x, g.y) >= 3) {
+        g.horizontal = Math.abs(g.x) >= Math.abs(g.y);
+        const screenAxis = new THREE.Vector3(g.horizontal ? 0 : 1, g.horizontal ? 1 : 0, 0).applyQuaternion(g.base);
+        g.axis = this.nearestWorldAxis(screenAxis);
+      }
+      if (!g.axis) return;
+      g.angle = -(g.horizontal ? g.x : g.y) * sensitivity;
+      this.orbitOrientation.copy(this.rotateOrbitFrom(g.base, g.axis, g.angle));
+    } else {
+      // Free orbit uses the screen axes, so motion remains continuous even at the poles.
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.orbitOrientation);
+      this.orbitOrientation.copy(this.rotateOrbitFrom(this.orbitOrientation, up, -dx * sensitivity));
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.orbitOrientation);
+      this.orbitOrientation.copy(this.rotateOrbitFrom(this.orbitOrientation, right, -dy * sensitivity));
+    }
     this.updateOrbitCamera();
-  }
-
-  getOrbitSnapTarget() {
-    const step = this.orbitGrid * Math.PI / 180;
-    if (!step) return { yaw: this.orbitYaw, pitch: this.orbitPitch };
-    return {
-      yaw: Math.round(this.orbitYaw / step) * step,
-      pitch: Math.max(-Math.PI / 2, Math.min(Math.PI / 2, Math.round(this.orbitPitch / step) * step))
-    };
   }
 
   finishOrbitSnap() {
     if (!this.orbitSnapTween) return;
     this.orbitSnapTween.stop();
     this.orbitSnapTween = null;
-    const target = this.orbitSnapTarget;
+    this.orbitOrientation.copy(this.orbitSnapTarget);
     this.orbitSnapTarget = null;
-    this.orbitYaw = target.yaw;
-    this.orbitPitch = target.pitch;
     this.updateOrbitCamera();
   }
 
-  snapOrbitCamera() {
+  animateOrbitTo(target) {
     this.finishOrbitSnap();
-    if (!this.orbitGrid) return;
-    const target = this.getOrbitSnapTarget();
-    const yaw = this.orbitYaw, pitch = this.orbitPitch;
-    if (Math.abs(target.yaw - yaw) + Math.abs(target.pitch - pitch) < 1e-8) return;
-    this.orbitSnapTarget = target;
+    const from = this.orbitOrientation.clone();
+    if (1 - Math.abs(from.dot(target)) < 1e-10) {
+      this.orbitOrientation.copy(target);
+      this.updateOrbitCamera();
+      return;
+    }
+    this.orbitSnapTarget = target.clone();
     this.orbitSnapTween = new Tween({
       duration: 180,
       easing: Easing.Sine.Out(),
       onUpdate: tween => {
-        this.orbitYaw = yaw + (target.yaw - yaw) * tween.value;
-        this.orbitPitch = pitch + (target.pitch - pitch) * tween.value;
+        this.orbitOrientation.copy(from).slerp(target, tween.value);
         this.updateOrbitCamera();
       },
       onComplete: () => {
-        this.orbitYaw = target.yaw;
-        this.orbitPitch = target.pitch;
+        this.orbitOrientation.copy(target);
         this.orbitSnapTween = null;
         this.orbitSnapTarget = null;
         this.updateOrbitCamera();
@@ -239,16 +258,37 @@ class World extends Animation {
     });
   }
 
-  setOrbitGrid(degrees) {
-    if (![0, 45, 90].includes(degrees)) return;
-    if (this.orbitSnapTween) {
-      this.orbitSnapTween.stop();
-      this.orbitSnapTween = null;
-      this.orbitSnapTarget = null;
+  snapOrbitCamera() {
+    const g = this.orbitGesture;
+    this.orbitGesture = null;
+    if (!this.orbitSnap || !g || !g.axis) return;
+    const step = this.orbitGrid * Math.PI / 180;
+    const angle = Math.sign(g.angle) * Math.round(Math.abs(g.angle) / step) * step;
+    this.animateOrbitTo(this.rotateOrbitFrom(g.base, g.axis, angle));
+  }
+
+  nearestNativeOrbit() {
+    // All 24 cube orientations, generated from 90-degree world-axis rotations.
+    const axes = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1)];
+    const poses = [this.orbitHome.clone()];
+    for (let i = 0; i < poses.length; i++) {
+      for (const axis of axes) {
+        const candidate = this.rotateOrbitFrom(poses[i], axis, Math.PI / 2);
+        if (!poses.some(p => Math.abs(p.dot(candidate)) > 1 - 1e-8)) poses.push(candidate);
+      }
     }
-    this.orbitGrid = degrees;
-    localStorage.setItem('cubeap-orbit-grid', String(degrees));
-    this.snapOrbitCamera();
+    return poses.reduce((best, p) => Math.abs(p.dot(this.orbitOrientation)) > Math.abs(best.dot(this.orbitOrientation)) ? p : best);
+  }
+
+  setOrbitSettings(enabled, degrees) {
+    this.finishOrbitSnap();
+    this.orbitGesture = null;
+    this.orbitSnap = Boolean(enabled);
+    this.orbitGrid = this.validOrbitStep(degrees);
+    localStorage.setItem('cubeap-orbit-snap', String(this.orbitSnap));
+    localStorage.setItem('cubeap-orbit-step', String(this.orbitGrid));
+    // Returning to 90° restores a native three-face pose, even after free orbit.
+    if (this.orbitSnap && this.orbitGrid === 90) this.animateOrbitTo(this.nearestNativeOrbit());
   }
 
   createLights() {
@@ -1624,7 +1664,7 @@ class Controls {
 
   addAdditionalKeyListener() {
     document.addEventListener('keydown', event => {
-      if (event.target && event.target.id === 'orbit-grid') return;
+      if (event.target && event.target.closest && event.target.closest('.orbit-setting')) return;
       let eventKey = event.key;
 
       // Use this to deathlink the layer when P is pressed
@@ -1749,6 +1789,7 @@ class Controls {
       } else {
 
         // Dragging outside the cube orbits the camera freely, without a puzzle move.
+        this.game.world.beginOrbitGesture();
         this.orbitDrag = position.current.clone();
         return;
 
