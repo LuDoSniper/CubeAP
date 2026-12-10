@@ -109,6 +109,8 @@ class World extends Animation {
     this.camera.position.set(1, 1, 1);
     this.camera.lookAt(this.scene.position);
     this.orbitHome = this.camera.quaternion.clone();
+    this.lightHomeInverse = this.orbitHome.clone().inverse();
+    this.lightOrientation = new THREE.Quaternion();
     this.orbitOrientation = this.orbitHome.clone();
     this.orbitDistance = 1;
     this.orbitCenter = new THREE.Vector3();
@@ -130,6 +132,7 @@ class World extends Animation {
     this.fov = 10;
 
     this.studioLighting = localStorage.getItem('cubeap-studio-lighting') === 'true';
+    this.studioReflections = localStorage.getItem('cubeap-studio-reflections') === 'true';
     this.createLights();
 
     this.onResize = [];
@@ -236,6 +239,18 @@ class World extends Animation {
     this.camera.quaternion.copy(this.visualOrbit);
     this.camera.up.set(0, 1, 0).applyQuaternion(this.visualOrbit);
     this.camera.updateMatrixWorld(true);
+    this.updateLightOrientation();
+  }
+
+  updateLightOrientation() {
+    if (!this.lights) return;
+    // Keep the original lighting at the home view, then follow ONLY the
+    // player's orbit, never the cube's moves or the idle animation.
+    this.lightOrientation.copy(this.orbitOrientation).multiply(this.lightHomeInverse);
+    this.lights.holder.quaternion.copy(this.lightOrientation);
+    this.lights.studio.quaternion.copy(this.lightOrientation);
+    this.lights.holder.updateMatrixWorld(true);
+    this.lights.studio.updateMatrixWorld(true);
   }
 
   syncCubeHitbox() {
@@ -373,21 +388,22 @@ class World extends Animation {
     this.lights.holder.add( this.lights.back );
 
     this.scene.add( this.lights.holder );
-    // Both light rigs are fixed in world space, never attached to the camera or puzzle.
+    // Both rigs retain their initial layout and follow the player's view.
     this.lights.studio = new THREE.Object3D();
-    const ambient = new THREE.AmbientLight(0xffffff, 0.62);
+    const ambient = new THREE.AmbientLight(0xffffff, 0.65);
     this.lights.studio.add(ambient);
     const addLight = (color, intensity, x, y, z) => {
       const light = new THREE.DirectionalLight(color, intensity);
       light.position.set(x, y, z);
       this.lights.studio.add(light);
     };
-    addLight(0xfff5e8, 0.55, 3, 5, 4);
-    addLight(0xe2edff, 0.28, -4, 2, 1);
-    addLight(0xffffff, 0.24, 1, 3, -5);
-    addLight(0xffffff, 0.12, -1, -4, -2);
+    addLight(0xfff5e8, 0.35, 3, 5, 4);
+    addLight(0xe2edff, 0.18, -4, 2, 1);
+    addLight(0xffffff, 0.13, 1, 3, -5);
+    addLight(0xffffff, 0.10, -1, -4, -2);
     this.scene.add(this.lights.studio);
     this.applyLightingRig();
+    this.updateLightOrientation();
 
   }
 
@@ -399,13 +415,13 @@ class World extends Animation {
       light.intensity = this.studioLighting ? 0 : [0.69, 0.36, 0.19][i];
     });
     this.lights.studio.children.forEach((light, i) => {
-      light.intensity = this.studioLighting ? [0.62, 0.55, 0.28, 0.24, 0.12][i] : 0;
+      light.intensity = this.studioLighting ? [0.65, 0.35, 0.18, 0.13, 0.10][i] : 0;
     });
   }
 
   getStudioEnvironment() {
     if (this.studioEnvironment) return this.studioEnvironment;
-    // A small procedural reflection cubemap: fixed studio softboxes, no external assets.
+    // Optional procedural softbox cubemap. Environment reflections can vary with the view.
     const faces = Array.from({length: 6}, (_, i) => {
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = 128;
@@ -436,6 +452,12 @@ class World extends Animation {
     this.studioLighting = Boolean(enabled);
     localStorage.setItem('cubeap-studio-lighting', String(this.studioLighting));
     this.applyLightingRig();
+    if (this.game.cube) this.game.cube.applyRenderMaterials();
+  }
+
+  setStudioReflections(enabled) {
+    this.studioReflections = Boolean(enabled);
+    localStorage.setItem('cubeap-studio-reflections', String(this.studioReflections));
     if (this.game.cube) this.game.cube.applyRenderMaterials();
   }
 
@@ -1185,18 +1207,29 @@ class Cube {
   applyRenderMaterials() {
     if (!this.pieces || !this.edges) return;
     const studio = this.game.world.studioLighting;
+    const reflections = studio && this.game.world.studioReflections;
     const apply = (mesh, sticker) => {
       const current = mesh.material;
       if (!this.renderMaterials.has(mesh)) this.renderMaterials.set(mesh, {native: current, studio: null});
       const pair = this.renderMaterials.get(mesh);
       if (studio && !pair.studio) {
         pair.studio = new THREE.MeshPhongMaterial({
-          specular: sticker ? 0x555555 : 0x292929,
-          shininess: sticker ? 48 : 24,
-          envMap: this.game.world.getStudioEnvironment(),
+          specular: 0x000000,
+          shininess: sticker ? 28 : 18,
+          envMap: null,
           combine: THREE.MixOperation,
-          reflectivity: sticker ? 0.10 : 0.07
+          reflectivity: 0
         });
+      }
+      if (studio) {
+        const envMap = reflections ? this.game.world.getStudioEnvironment() : null;
+        if (pair.studio.envMap !== envMap) {
+          pair.studio.envMap = envMap;
+          pair.studio.needsUpdate = true;
+        }
+        // Broad, subtle highlights rather than blown-out gray/white stickers.
+        pair.studio.specular.setHex(reflections ? (sticker ? 0x141414 : 0x0b0b0b) : 0x000000);
+        pair.studio.reflectivity = reflections ? (sticker ? 0.045 : 0.025) : 0;
       }
       const next = studio ? pair.studio : pair.native;
       if (current === next) return;
