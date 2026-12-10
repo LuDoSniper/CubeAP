@@ -943,6 +943,7 @@ class Cube {
      */
     this.game = game;
     this.size = 3;
+    this.renderMaterials = new WeakMap();
 
     this.geometry = {
       pieceCornerRadius: 0.12,
@@ -1173,10 +1174,11 @@ class Cube {
 
   disposeRenderMaterials(mesh) {
     if (!mesh) return;
-    const materials = mesh.userData.renderMaterials;
+    const materials = this.renderMaterials.get(mesh);
     if (materials) {
       materials.native.dispose();
       if (materials.studio) materials.studio.dispose();
+      this.renderMaterials.delete(mesh);
     } else if (mesh.material) mesh.material.dispose();
   }
 
@@ -1185,8 +1187,8 @@ class Cube {
     const studio = this.game.world.studioLighting;
     const apply = (mesh, sticker) => {
       const current = mesh.material;
-      if (!mesh.userData.renderMaterials) mesh.userData.renderMaterials = {native: current, studio: null};
-      const pair = mesh.userData.renderMaterials;
+      if (!this.renderMaterials.has(mesh)) this.renderMaterials.set(mesh, {native: current, studio: null});
+      const pair = this.renderMaterials.get(mesh);
       if (studio && !pair.studio) {
         pair.studio = new THREE.MeshPhongMaterial({
           specular: sticker ? 0x555555 : 0x292929,
