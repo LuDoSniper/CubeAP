@@ -194,3 +194,63 @@ kbd { border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; backg
   .orbit-setting { top: 54px; }
   .ui__version { padding-top: 100px; }
 }
+
+/* A compact, separate HUD keeps game text out of the cube's viewport. */
+.game-hud {
+  position: absolute;
+  top: 72px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: clamp(12px, 2.4vw, 36px);
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.ui .game-hud .text {
+  position: static;
+  inset: auto;
+  width: auto;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.ui .game-hud .text--correctness {
+  font-size: clamp(22px, 3.2vw, 36px);
+  font-weight: 720;
+  letter-spacing: -.035em;
+}
+.ui .game-hud .text--correctness2 {
+  font-size: clamp(12px, 1.4vw, 16px);
+  color: var(--stage-muted);
+  font-weight: 550;
+}
+.ui .game-hud .text--timer {
+  font-size: clamp(24px, 2.8vw, 32px);
+  font-weight: 650;
+}
+@media (max-width: 520px) {
+  .game-hud {
+    top: 69px;
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: center;
+    align-items: center;
+    column-gap: 18px;
+    row-gap: 5px;
+  }
+  .ui .game-hud .text--correctness { grid-column: 1; grid-row: 1; }
+  .ui .game-hud .text--timer { grid-column: 2; grid-row: 1; }
+  .ui .game-hud .text--correctness2 { grid-column: 1 / -1; grid-row: 2; }
+}
+@media (max-width: 350px) {
+  .game-hud { top: 108px; column-gap: 12px; }
+  .ui .game-hud .text--correctness { font-size: 19px; }
+  .ui .game-hud .text--timer { font-size: 22px; }
+}
+@media (max-height: 480px) and (min-width: 521px) {
+  .game-hud { top: 60px; gap: 20px; }
+  .ui .game-hud .text--correctness { font-size: 23px; }
+  .ui .game-hud .text--timer { font-size: 23px; }
+  .ui .game-hud .text--correctness2 { font-size: 12px; }
+}
