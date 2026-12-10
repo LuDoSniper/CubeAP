@@ -122,3 +122,39 @@ kbd { border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; backg
   .shell { animation: shell-enter .35s ease both; }
   @keyframes shell-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 }
+
+/* Accessible camera mode switch, available without leaving the current solve. */
+.orbit-setting {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 7;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--muted);
+  font: 600 12px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-transform: none;
+}
+.orbit-setting select {
+  font: inherit;
+  color: var(--ink);
+  text-transform: none;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+.orbit-setting select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ui__version { padding-top: 60px; }
+@media (max-width: 480px) {
+  .orbit-setting { gap: 4px; padding: 3px 4px 3px 7px; font-size: 11px; }
+  .orbit-setting select { padding: 4px; }
+  .ui__version { padding-top: 53px; }
+}
