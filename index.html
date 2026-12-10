@@ -182,6 +182,14 @@
 <div class="ui" id = "ui" style="display: none;">
 
   <button type="button" class="game-home" id="game-home">← Home</button>
+  <label class="orbit-setting" for="orbit-grid">
+    <span>Camera</span>
+    <select id="orbit-grid" aria-label="Camera rotation grid">
+      <option value="0">Free</option>
+      <option value="45">Snap 45°</option>
+      <option value="90">Snap 90°</option>
+    </select>
+  </label>
   <div class="ui__background"></div>
 
   <div class="ui__game"></div>
@@ -311,6 +319,20 @@
   <script src='https://cdnjs.cloudflare.com/ajax/libs/three.js/95/three.min.js'></script>
   <script src="./script.js"></script>
   <script>document.getElementById("game-home").addEventListener("click", () => { if (confirm("Return to the home screen?")) window.location.assign(window.location.pathname); });</script>
+  <script>
+    (function () {
+      const grid = document.getElementById('orbit-grid');
+      const saved = localStorage.getItem('cubeap-orbit-grid');
+      grid.value = ['0', '45', '90'].includes(saved) ? saved : '0';
+      grid.addEventListener('change', () => {
+        if (window.game && window.game.world) {
+          window.game.world.setOrbitGrid(Number(grid.value));
+        } else {
+          localStorage.setItem('cubeap-orbit-grid', grid.value);
+        }
+      });
+    })();
+  </script>
   <script type="module" src="./aplogin.js"></script>
   <script type="module" src="./soloplay.js"></script>
 
