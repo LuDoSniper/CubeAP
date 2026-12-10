@@ -113,6 +113,11 @@ class World extends Animation {
     this.orbitDistance = 1;
     this.orbitCenter = new THREE.Vector3();
     this.orbitOffset = new THREE.Vector3();
+    this.visualOrbit = new THREE.Quaternion();
+    this.idleRotation = new THREE.Quaternion();
+    this.idleEuler = new THREE.Euler();
+    this.framingKey = null;
+    this.framedDistance = 1;
     this.orbitGrid = Number(localStorage.getItem('cubeap-orbit-step') || localStorage.getItem('cubeap-orbit-grid')) || 90;
     this.orbitGrid = this.validOrbitStep(this.orbitGrid);
     const savedSnap = localStorage.getItem('cubeap-orbit-snap');
@@ -179,16 +184,56 @@ class World extends Animation {
     return Number.isFinite(degrees) ? Math.max(1, Math.min(90, Math.round(degrees))) : 90;
   }
 
+  updateGameFraming() {
+    // Reserve room for the HUD without changing the cube's logical pivot.
+    const playing = this.game.state === STATE.Playing || this.game.state === STATE.Complete;
+    const w = this.width, h = this.height;
+    if (!(w > 0 && h > 0)) return;
+    const key = [w, h, this.fov, playing].join(':');
+    if (key === this.framingKey) return;
+    this.framingKey = key;
+    this.framedDistance = this.orbitDistance;
+    if (!playing) {
+      this.camera.clearViewOffset();
+      return;
+    }
+    const short = h <= 480 && w > 520;
+    const desiredTop = short ? 100 : w <= 350 ? 185 : w <= 520 ? 160 : 128;
+    const top = Math.min(desiredTop, h * 0.44);
+    const bottom = Math.min(short ? 48 : 70, h * 0.23);
+    const usable = Math.max(0.25, (h - top - bottom) / h);
+    const centerShift = (top - bottom) / 2;
+    // A conservative bounding sphere covers every face/whole-cube orientation.
+    // Include a little extra space for idle movement and sticker depth.
+    const radius = 0.93;
+    const tan = Math.tan(this.fov * Math.PI / 360);
+    const fitDistance = Math.sqrt(radius * radius + Math.pow(radius / (tan * usable), 2));
+    this.framedDistance = Math.max(this.orbitDistance, fitDistance);
+    // Negative view offset shifts the projected center DOWN, while the orbit
+    // remains centered on the puzzle. The canvas and raycaster stay full-size.
+    this.camera.setViewOffset(w, h, 0, -centerShift, w, h);
+  }
+
   updateOrbitCamera() {
-    // Follow the stable puzzle center, not the idle bob or entrance/exit animations.
+    this.updateGameFraming();
+    // Follow the stable puzzle center, not entrance/exit animations.
     const cube = this.game.cube;
     if (cube && cube.object) this.orbitCenter.copy(cube.object.position);
     else this.orbitCenter.set(0, 0, 0);
     this.orbitCenter.add(this.scene.position);
-    this.orbitOffset.set(0, 0, this.orbitDistance).applyQuaternion(this.orbitOrientation);
+
+    // Inverse screen-space motion on the camera is visually equivalent to
+    // floating/tilting the cube, but does not touch the puzzle or hitbox axes.
+    const transition = this.game.transition;
+    const phase = transition && transition.idleEnabled ? transition.idlePhase : 0;
+    this.visualOrbit.copy(this.orbitOrientation);
+    this.idleEuler.set(-0.005 * phase, -0.00325 * phase, 0.005 * phase);
+    this.idleRotation.setFromEuler(this.idleEuler).inverse();
+    this.visualOrbit.multiply(this.idleRotation).normalize();
+    this.orbitOffset.set(0, -0.02 * phase, this.framedDistance).applyQuaternion(this.visualOrbit);
     this.camera.position.copy(this.orbitCenter).add(this.orbitOffset);
-    this.camera.quaternion.copy(this.orbitOrientation);
-    this.camera.up.set(0, 1, 0).applyQuaternion(this.orbitOrientation);
+    this.camera.quaternion.copy(this.visualOrbit);
+    this.camera.up.set(0, 1, 0).applyQuaternion(this.visualOrbit);
     this.camera.updateMatrixWorld(true);
   }
 
@@ -2482,6 +2527,7 @@ class Transition {
     this.activeTransitions = 0;
     this.correctnessDisplayDone = 0;
     this.idleEnabled = localStorage.getItem('cubeap-idle-animation') !== 'false';
+    this.idlePhase = 0;
 
   }
 
@@ -2594,10 +2640,12 @@ class Transition {
   }
 
   resetIdlePose() {
+    this.idlePhase = 0;
     const holder = this.game.cube.holder;
     holder.position.set(0, 0, 0);
     holder.rotation.set(0, 0, 0);
     this.game.world.syncCubeHitbox();
+    this.game.world.updateOrbitCamera();
   }
 
   setIdleEnabled(enabled) {
@@ -2618,12 +2666,7 @@ class Transition {
       easing: Easing.Sine.InOut(),
       yoyo: true,
       onUpdate: tween => {
-        const holder = this.game.cube.holder;
-        holder.position.y = -0.02 + tween.value * 0.04;
-        holder.rotation.x = 0.005 - tween.value * 0.01;
-        holder.rotation.z = -holder.rotation.x;
-        holder.rotation.y = holder.rotation.x;
-        this.game.world.syncCubeHitbox();
+        this.idlePhase = tween.value * 2 - 1;
       }
     });
   }
@@ -3506,7 +3549,7 @@ class ConfettiStage extends Animation {
 
     const fovRad = this.game.world.camera.fov * THREE.Math.DEG2RAD;
 
-    this.height = 2 * Math.tan( fovRad / 2 ) * ( this.game.world.orbitDistance - this.distanceFromCube );
+    this.height = 2 * Math.tan( fovRad / 2 ) * ( this.game.world.framedDistance - this.distanceFromCube );
     this.width = this.height * this.game.world.camera.aspect;
 
     const scale = 1 / this.game.transition.data.cameraZoom;
