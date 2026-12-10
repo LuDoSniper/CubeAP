@@ -206,6 +206,12 @@
       <input type="checkbox" id="idle-animation" role="switch" aria-label="Idle animation">
       <span class="orbit-switch-track" aria-hidden="true"></span>
     </label>
+    <label class="orbit-switch studio-switch" for="studio-lighting" title="Studio lighting and reflective materials">
+      <svg class="orbit-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M19 5l-2 2M7 17l-2 2"/></svg>
+      <span>Studio</span>
+      <input type="checkbox" id="studio-lighting" role="switch" aria-label="Studio lighting">
+      <span class="orbit-switch-track" aria-hidden="true"></span>
+    </label>
   </div>
   <div class="ui__background"></div>
 
@@ -248,8 +254,10 @@
       Double tap to start
     </div>
     <div class="game-hud">
-      <div class="text text--correctness"></div>
-      <div class="text text--correctness2"></div>
+      <div class="hud-progress">
+        <div class="text text--correctness"></div>
+        <div class="text text--correctness2"></div>
+      </div>
       <div class="text text--timer">0:00</div>
     </div>
     <div class="text text--complete">
@@ -339,6 +347,12 @@
       const grid = document.getElementById('orbit-grid');
       const snap = document.getElementById('orbit-snap');
       const idle = document.getElementById('idle-animation');
+      const studio = document.getElementById('studio-lighting');
+      studio.checked = localStorage.getItem('cubeap-studio-lighting') === 'true';
+      studio.addEventListener('change', () => {
+        if (window.game && window.game.world) window.game.world.setStudioLighting(studio.checked);
+        else localStorage.setItem('cubeap-studio-lighting', String(studio.checked));
+      });
       idle.checked = localStorage.getItem('cubeap-idle-animation') !== 'false';
       idle.addEventListener('change', () => {
         if (window.game && window.game.transition) window.game.transition.setIdleEnabled(idle.checked);
