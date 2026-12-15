@@ -1821,8 +1821,16 @@ class Controls {
     });
   }
 
-  moveSide(moveDescriptor, isKeyboardEvent){
-    this.queueAction((resolve) => {
+  // A physical cube uses fixed center-relative notation, not the camera or cube view.
+  smartCubeReady() {
+    return this.game.cube.size === 3 && this.game.state === STATE.Playing &&
+      this.enabled && this.scramble === null && this.deathlinksInProgress === 0 &&
+      this.state === STILL && this.flipLayer == null;
+  }
+
+  moveSide(moveDescriptor, isKeyboardEvent, smartCube = null){
+    return this.queueAction((resolve) => {
+      if (smartCube && (!this.smartCubeReady() || !smartCube.guard())) { resolve(false); return; }
       this.state = ANIMATING;
       const move = this.game.scrambler.convertMove(moveDescriptor);
 
@@ -1830,7 +1838,7 @@ class Controls {
       // Always get the layer corresponding to the global axis, not the local cube orientation
       // Find the world position of the layer by transforming the intended position by the cube's rotation
       // Use the inverse quaternion to transform the move position to global coordinates
-      const inverseQuaternion = this.game.cube.object.quaternion.clone().inverse();
+      const inverseQuaternion = smartCube ? new THREE.Quaternion() : this.game.cube.object.quaternion.clone().inverse();
       const globalPosition = move.position.clone().applyQuaternion(inverseQuaternion);
 
       const layer = this.getLayer(globalPosition);
@@ -1857,8 +1865,8 @@ class Controls {
         this.game.storage.saveGame();
         this.state = STILL;
         this.checkIsSolved();
-        resolve();
-      });
+        resolve(true);
+      }, Boolean(smartCube));
     });
   }
 
@@ -1943,7 +1951,7 @@ class Controls {
 
   addAdditionalKeyListener() {
     document.addEventListener('keydown', event => {
-      if (event.target && event.target.closest && event.target.closest('.orbit-setting, .keyboard-setting')) return;
+      if (event.target && event.target.closest && event.target.closest('.orbit-setting, .keyboard-setting, .gan-panel, input, textarea, select')) return;
       let eventKey = event.key;
 
       // Use this to deathlink the layer when P is pressed
@@ -2245,13 +2253,13 @@ class Controls {
    * @param {boolean} isKeyboardEvent - True if the rotation was triggered by a keyboard input
    * @param {onRotateCompleteCallback} callback - Callback to call once the animation is complete.
    */
-  rotateLayer(rotation, scramble, isKeyboardEvent, callback) {
+  rotateLayer(rotation, scramble, isKeyboardEvent, callback, smartCube = false) {
 
     const layerSnapshot = this.flipLayer ? this.flipLayer.slice() : null;
 
-    const config = scramble ? 0 : this.flipConfig;
+    const config = scramble || smartCube ? 0 : this.flipConfig;
     const easing = this.flipEasings[config];
-    const duration = isKeyboardEvent && !scramble ? this.keyboardDuration : this.flipSpeeds[config];
+    const duration = smartCube ? 35 : (isKeyboardEvent && !scramble ? this.keyboardDuration : this.flipSpeeds[config]);
     const bounce = (config == 2) ? this.bounceCube() : (() => {});
 
     this.rotationTween = new Tween({

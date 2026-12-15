@@ -443,3 +443,19 @@ kbd { border: 1px solid var(--line); border-radius: 5px; padding: 2px 6px; backg
 @media (max-width: 520px) {
   .keyboard-setting { bottom: 10px; right: 10px; padding: 5px 7px; gap: 5px; font-size: 11px; }
 }
+
+/* Physical smart cube panel */
+.gan-panel { position:absolute; z-index:8; bottom:62px; right:14px; width:min(340px,calc(100% - 28px)); max-height:60vh; overflow:auto; pointer-events:auto; border:1px solid var(--line,#777); border-radius:12px; background:var(--panel,#20242b); color:var(--ink,#fff); font: 13px/1.45 system-ui,sans-serif; text-transform:none; box-shadow:0 6px 24px #0003; }
+.gan-panel * { text-transform:none; box-sizing:border-box; }
+.gan-panel summary { cursor:pointer; padding:10px 12px; font-weight:650; }
+.gan-panel summary span { float:right; font-size:11px; font-weight:500; }
+.gan-body { padding:0 12px 12px; }
+.gan-body p { margin:8px 0; overflow-wrap:anywhere; }
+.gan-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.gan-actions button { padding:7px 10px; border:1px solid var(--line,#777); border-radius:7px; color:var(--ink,#fff); background:var(--panel,#333); cursor:pointer; font:inherit; }
+.gan-actions button:disabled { opacity:.45; cursor:default; }
+.gan-facelets { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+.gan-face { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; padding:4px; border:1px solid var(--line,#777); border-radius:4px; }
+.gan-face b { grid-column:1/-1; text-align:center; }
+.gan-face span { border-radius:2px; text-align:center; font: bold 11px/17px monospace; color:#111; }
+@media (max-width:620px) { .gan-panel { bottom:55px; right:10px; max-height:45vh; width:min(300px,calc(100% - 20px)); } }

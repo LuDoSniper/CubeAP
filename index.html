@@ -227,6 +227,24 @@
       <span aria-hidden="true">ms</span>
     </div>
   </div>
+  <details class="gan-panel" id="gan-panel">
+    <summary>Bluetooth · GAN <span id="gan-indicator">Offline</span></summary>
+    <div class="gan-body">
+      <div class="gan-actions">
+        <button type="button" id="gan-connect" disabled>Connect cube</button>
+        <button type="button" id="gan-sync" disabled>Check sync</button>
+      </div>
+      <p id="gan-status" role="status" aria-live="polite">Loading Bluetooth driver…</p>
+      <p id="gan-battery"></p>
+      <p id="gan-move"></p>
+      <div id="gan-target" hidden>
+        <p>Match the physical cube to the game. Use center-relative URFDLB notation, ignoring locked or recolored stickers.</p>
+        <p id="gan-scramble"></p>
+        <div class="gan-facelets" id="gan-facelets"></div>
+      </div>
+      <small>3×3 only · Chrome / Edge · HTTPS or localhost</small>
+    </div>
+  </details>
   <div class="ui__background"></div>
 
   <div class="ui__game"></div>
@@ -440,6 +458,7 @@
   </script>
   <script type="module" src="./aplogin.js"></script>
   <script type="module" src="./soloplay.js"></script>
+  <script type="module" src="./gan.js"></script>
 
 </body>
 </html>
