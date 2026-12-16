@@ -1,4 +1,4 @@
-import { faceletsGeometry } from './gan-facelets.mjs';
+import { faceletsGeometry } from './gan-facelets.js';
 const {faces, indexes, key, valid, turn} = faceletsGeometry();
 const $ = id => document.getElementById(id);
 const ui = {panel:$('gan-panel'), connect:$('gan-connect'), sync:$('gan-sync'), indicator:$('gan-indicator'), status:$('gan-status'), battery:$('gan-battery'), move:$('gan-move'), target:$('gan-target'), scramble:$('gan-scramble'), facelets:$('gan-facelets')};

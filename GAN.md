@@ -12,3 +12,5 @@ No gyroscope mapping or automatic solve/scramble-to-target algorithm yet. Physic
 Geometry test: `node tests/gan-facelets.test.mjs`.
 
 Driver: https://github.com/afedotov/gan-web-bluetooth (MIT).
+
+The browser module uses a `.js` extension for compatibility with Python's static HTTP server on Windows. The package metadata enables native ES modules for the Node geometry tests; `npm test` requires no dependencies.

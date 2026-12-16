@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {faceletsGeometry} from '../gan-facelets.mjs';
+import {faceletsGeometry} from '../gan-facelets.js';
 const {faces,valid,turn}=faceletsGeometry();
 const solved=[...faces].map(f=>f.repeat(9)).join('');
 assert(valid(solved));assert(!valid(solved.slice(1)));assert(!valid('U'.repeat(54)));

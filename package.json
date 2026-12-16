@@ -1,0 +1,8 @@
+{
+  "name": "cubeap",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node tests/gan-facelets.test.mjs"
+  }
+}
