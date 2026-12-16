@@ -127,7 +127,7 @@ async function macProvider(device,fallback){
 ui.connect.addEventListener('click',async()=>{
   if(connection){const c=connection;clearConnection('Disconnected.');try{await c.disconnect();}catch(e){console.warn(e);}return;}
   if(!driver||connecting||window.game?.cube.size!==3)return;
-  connecting=true;status('Select your GAN cube in the Bluetooth dialog.','Connecting');render();
+  connecting=true;status('Searching for your GAN cube…','Connecting');render();
   try{
     connection=await driver(macProvider);
     const c=connection;
@@ -138,10 +138,28 @@ ui.connect.addEventListener('click',async()=>{
   finally{connecting=false;render();}
 });
 ui.sync.addEventListener('click',requestState);
-if(!window.isSecureContext||!navigator.bluetooth){status('Web Bluetooth unavailable. Use Chrome or Edge on HTTPS or localhost.','Unavailable');}
-else {
-  // Load before the click to preserve the user gesture needed by requestDevice.
-  import('https://esm.sh/gan-web-bluetooth@3.0.2?bundle').then(m=>{driver=m.connectGanCube;status('Wake your cube and click Connect cube.','Offline');render();}).catch(e=>{status('Could not load Bluetooth driver. Check internet access and reload.','Unavailable');console.error(e);});
+async function initializeDriver() {
+  const native = window.isSecureContext && Boolean(navigator.bluetooth);
+  try {
+    if (!native) {
+      const response = await fetch('/api/gan/health', {cache:'no-store'});
+      if (!response.ok || (await response.json()).bridge !== 'cubeap-gan') throw new Error('No local relay');
+    }
+    const m = await import('https://esm.sh/gan-web-bluetooth@3.0.2?bundle');
+    if (native) {
+      driver = m.connectGanCube;
+      status('Wake your cube and click Connect cube (native Bluetooth).','Offline');
+    } else {
+      const {connectLocalGanCube} = await import('./gan-local.js');
+      driver = provider => connectLocalGanCube(m.connectGanCube, provider);
+      status('Local Bluetooth relay ready. Wake your cube and click Connect cube.','Offline');
+    }
+    render();
+  } catch(e) {
+    status(native ? 'Could not load Bluetooth driver. Check internet access and reload.' : 'Local Bluetooth unavailable. Run python server.py instead of python -m http.server, then reload.','Unavailable');
+    console.error(e);
+  }
 }
+initializeDriver();
 setInterval(render,200);
 window.addEventListener('pagehide',()=>{if(connection)connection.disconnect().catch(()=>{});});
